@@ -1,0 +1,26 @@
+# Rust build artifacts
+target/
+
+# Git history (large, not needed for build)
+.git/
+
+# Frontend (built separately in its own image)
+frontend/
+
+# Python virtual environment
+backend/venv/
+backend/__pycache__/
+backend/*.pyc
+
+# Job output data (mounted as a volume at runtime)
+jobs/
+output/
+
+# Dev/test files
+logs/
+test_files/
+screenshots/
+*.log
+
+# macOS
+.DS_Store

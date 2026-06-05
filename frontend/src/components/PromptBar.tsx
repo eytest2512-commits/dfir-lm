@@ -231,7 +231,7 @@ export default function PromptBar() {
                   ? "Describe what to find, or leave blank for full scan…"
                   : "Click + to upload .evtx files or paste a folder path"
               }
-              disabled={files.length === 0 && mode !== "path"}
+              disabled={files.length === 0}
               className="w-full bg-transparent text-sm text-neutral-200 placeholder:text-neutral-600 outline-none disabled:cursor-default"
               onKeyDown={(e) => e.key === "Enter" && canAnalyze && runAnalysis()}
             />

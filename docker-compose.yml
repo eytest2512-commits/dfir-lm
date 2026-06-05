@@ -1,0 +1,33 @@
+services:
+
+  # ── Backend: FastAPI + Hayabusa binary + detection rules ─────────────────────
+  backend:
+    build:
+      context: .          # project root — Dockerfile at root
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"       # browser on Windows hits http://localhost:8000
+    volumes:
+      - jobs_data:/app/jobs   # scan jobs persist across restarts
+    environment:
+      - HAYABUSA_BINARY=/usr/local/bin/hayabusa
+      - RULES_DIR=/app/rules
+      - JOBS_DIR=/app/jobs
+      - CORS_ORIGINS=http://localhost:3000
+      # Gemini API key — set in .env file (copy .env.example → .env)
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    restart: unless-stopped
+
+  # ── Frontend: Next.js ─────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend   # frontend/ subdirectory
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"         # open http://localhost:3000 in your browser
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  jobs_data:   # named volume so uploaded files survive container restarts
