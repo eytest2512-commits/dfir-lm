@@ -42,4 +42,5 @@ class JobResponse(BaseModel):
     status: JobStatus
     message: Optional[str] = None
     download_url: Optional[str] = None
+    report_url: Optional[str] = None
     error: Optional[str] = None

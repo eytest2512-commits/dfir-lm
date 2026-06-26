@@ -25,6 +25,18 @@ def output_csv(job_id: str) -> Path:
     return output_dir(job_id) / "timeline.csv"
 
 
+def output_report(job_id: str) -> Path:
+    return output_dir(job_id) / "report.html"
+
+
+def report_exists(job_id: str) -> bool:
+    return output_report(job_id).exists()
+
+
+def read_report_bytes(job_id: str) -> bytes:
+    return output_report(job_id).read_bytes()
+
+
 def create_job_dirs(job_id: str) -> None:
     evtx_dir(job_id).mkdir(parents=True, exist_ok=True)
     output_dir(job_id).mkdir(parents=True, exist_ok=True)

@@ -20,9 +20,20 @@ from backend.models import (
     HayabusaParams,
     JobResponse,
     JobStatus,
+    HayabusaCommand,
 )
 
-logging.basicConfig(level=logging.INFO)
+LOG_FILE = Path(__file__).parent.parent / "logs" / "agent.log"
+LOG_FILE.parent.mkdir(exist_ok=True)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s  %(levelname)-8s  %(name)s  %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler(LOG_FILE, encoding="utf-8"),
+    ],
+)
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Hayabusa Dashboard API", version="0.1.0")
@@ -122,6 +133,7 @@ async def analyze_job(job_id: str, body: AnalyzeRequest = AnalyzeRequest()):
         status=JobStatus.done,
         message="Scan complete.",
         download_url=f"/api/jobs/{job_id}/download",
+        report_url=f"/api/jobs/{job_id}/report" if storage.report_exists(job_id) else None,
     )
 
 
@@ -194,6 +206,76 @@ async def create_job_from_directory(body: DirectoryRequest):
         status=JobStatus.pending,
         message=f"{len(evtx_files)} file(s) loaded from {src}. POST /api/jobs/{job_id}/analyze to start scan.",
     )
+
+
+def _sanitize_report(html: bytes) -> bytes:
+    """Strip Hayabusa branding from the HTML report before serving."""
+    import re
+    text = html.decode("utf-8", errors="replace")
+
+    # Replace the falcon logo with a branded header
+    branded_header = """
+<div style="
+    background: #1a1a2e;
+    color: #ffffff;
+    padding: 40px 48px 32px 48px;
+    margin-bottom: 32px;
+    border-bottom: 4px solid #e8b200;
+">
+    <div style="font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #e8b200; margin-bottom: 10px;">
+        EY &bull; Threat Intelligence
+    </div>
+    <h1 style="margin: 0 0 8px 0; font-size: 36px; font-weight: 700; letter-spacing: -0.5px;">
+        EY AgentX Report
+    </h1>
+    <p style="margin: 0; font-size: 14px; color: #aaaaaa; line-height: 1.6;">
+        Windows Event Log Analysis &bull; Powered by Hayabusa Detection Engine
+    </p>
+</div>"""
+    text = re.sub(r'<img\s+id="logo"[^>]*>', branded_header, text)
+
+    # Remove the full-page background image from body{} CSS, replace with plain white
+    text = re.sub(
+        r'background-image:\s*url\("data:image/[^"]+"\);',
+        'background-color: #f9f9f9;',
+        text
+    )
+
+    # Remove "Hayabusa" and "ハヤブサ" text references from visible content
+    text = text.replace("Hayabusa", "EY-chatAgentX")
+    text = text.replace("hayabusa", "EY-chatAgentX")
+    text = text.replace("ハヤブサ", "")
+
+    return text.encode("utf-8")
+
+
+@app.get("/api/jobs/{job_id}/report")
+async def download_report(job_id: str):
+    """Return the sanitized HTML results report (csv-timeline scans only)."""
+    _job_must_exist(job_id)
+
+    if not storage.report_exists(job_id):
+        raise HTTPException(
+            status_code=404,
+            detail="HTML report not available. Reports are generated for csv-timeline scans only. Run an analyze first.",
+        )
+
+    report_bytes = _sanitize_report(storage.read_report_bytes(job_id))
+
+    return Response(
+        content=report_bytes,
+        media_type="text/html",
+        headers={"Content-Disposition": f'attachment; filename="report-{job_id}.html"'},
+    )
+
+
+@app.get("/api/logs")
+async def get_logs(lines: int = 50):
+    """Return the last N lines of the agent log (prompt → JSON history)."""
+    if not LOG_FILE.exists():
+        return {"logs": []}
+    all_lines = LOG_FILE.read_text(encoding="utf-8").splitlines()
+    return {"logs": all_lines[-lines:]}
 
 
 @app.get("/health")

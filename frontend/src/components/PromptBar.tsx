@@ -11,6 +11,8 @@ type Stage = "idle" | "uploading" | "analyzing" | "done" | "error";
 interface Result {
   jobId: string;
   downloadUrl: string;
+  reportUrl: string | null;
+  hasReport: boolean;
 }
 
 export default function PromptBar() {
@@ -88,7 +90,12 @@ export default function PromptBar() {
         throw new Error(analyzeData.error || "Scan failed.");
       }
 
-      setResult({ jobId, downloadUrl: `${API}/api/jobs/${jobId}/download` });
+      setResult({
+        jobId,
+        downloadUrl: `${API}/api/jobs/${jobId}/download`,
+        reportUrl: analyzeData.report_url ? `${API}${analyzeData.report_url}` : null,
+        hasReport: !!analyzeData.report_url,
+      });
       setStage("done");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -109,7 +116,7 @@ export default function PromptBar() {
             <p className="text-sm font-medium text-neutral-200">Analysis complete</p>
             <p className="text-xs text-neutral-500 mt-0.5">Job {result.jobId.slice(0, 8)}…</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <a
               href={result.downloadUrl}
               download
@@ -117,6 +124,15 @@ export default function PromptBar() {
             >
               Download CSV
             </a>
+            {result.hasReport && (
+              <a
+                href={result.reportUrl}
+                download
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 transition-colors"
+              >
+                Download Report
+              </a>
+            )}
             <button
               onClick={reset}
               className="rounded-lg border border-neutral-700 px-3 py-2 text-sm text-neutral-400 hover:text-neutral-200 transition-colors"
@@ -214,14 +230,23 @@ export default function PromptBar() {
         {/* Text input area */}
         <div className="flex-1 flex flex-col gap-1">
           {mode === "path" ? (
-            <input
-              autoFocus
-              value={dirPath}
-              onChange={(e) => setDirPath(e.target.value)}
-              placeholder="/path/to/evtx/folder  (e.g. /data/evtx)"
-              className="w-full bg-transparent text-sm text-neutral-200 placeholder:text-neutral-600 outline-none"
-              onKeyDown={(e) => e.key === "Enter" && canAnalyze && runAnalysis()}
-            />
+            <>
+              <input
+                autoFocus
+                value={dirPath}
+                onChange={(e) => setDirPath(e.target.value)}
+                placeholder="Folder path  (e.g. C:\evtx\logs)"
+                className="w-full bg-transparent text-sm text-neutral-200 placeholder:text-neutral-600 outline-none"
+                onKeyDown={(e) => e.key === "Enter" && canAnalyze && runAnalysis()}
+              />
+              <input
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Describe what to find, or leave blank for full scan…"
+                className="w-full bg-transparent text-xs text-neutral-400 placeholder:text-neutral-700 outline-none"
+                onKeyDown={(e) => e.key === "Enter" && canAnalyze && runAnalysis()}
+              />
+            </>
           ) : (
             <input
               value={prompt}
